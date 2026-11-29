@@ -14,8 +14,12 @@ The target is a native shared object exporting the canonical `infiltrator_filesy
 
 ## 3. Source provenance and completion
 
-The extraction starting point is [Minix3: module/minix_common.c](https://github.com/Infiltrator-Projects/Filesystem-Minix3/blob/main/module/minix_common.c). Preserve applicable inherited licences and notices; new project-authored code is GPL-3.0-or-later. Extract only the assigned format and retain its native variants. Validate against original-format references and independent media; record implementation completion separately from qualification. A historical combined-provider release is not a release of this provider.
+The extraction starting point is [Minix3: module/minix_common.c](https://github.com/Infiltrator-Projects/Filesystem-Minix3/blob/a27d967bb05010071b53593293582d4ed3de345f/module/minix_common.c). Preserve applicable inherited licences and notices; new project-authored code is GPL-3.0-or-later. Extract only the assigned format and retain its native variants. Validate against original-format references and independent media; record implementation completion separately from qualification. A historical combined-provider release is not a release of this provider.
 
 ## 4. Build and release policy
 
 The intended release is a portable amd64 DEB and CPU-native source-first RUN; GitHub supplies the automatic source archive. Installation paths, technical documentation and build commands must be documented from the actual implementation once present. No package or BOOT support is currently asserted.
+
+## Technical reference
+
+[Native format layout and extraction reference](docs/Minix2-TECHNICAL-REFERENCE.md) — field offsets, allocation and mapping semantics, identification requirements and explicit qualification boundaries.
