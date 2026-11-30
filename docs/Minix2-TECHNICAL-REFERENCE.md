@@ -2,7 +2,7 @@
 
 ## 1. Scope and source evidence
 
-This is the assigned MINIX V2 format, not V1 or V3. The older combined implementation is the extraction baseline, not evidence that a standalone provider has been compiled or qualified. The following layout describes the conventional little-endian, 1024-byte block, zero log-zone-shift profile from the inherited technical reference. Other geometry and byte orders require native evidence.
+This is the assigned MINIX V2 format, not V1 or V3. The older combined implementation is the provenance baseline for the now-extracted standalone native engine. Its historical qualification does not establish standalone qualification; consult the repository README and exact-source CI. The following layout describes the conventional little-endian, 1024-byte block, zero log-zone-shift profile from the inherited technical reference. Other geometry and byte orders require native evidence.
 
 ## 2. Superblock and allocation
 
