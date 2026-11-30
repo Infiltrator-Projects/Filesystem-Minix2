@@ -1,8 +1,8 @@
 # Engineering Philosophy
 
-> **Current repository boundary — MINIX filesystem version 3.** The intended independent provider is the V3 format (magic `0x4D5A`, 64-byte inode records, 32-bit directory inode numbers and 60-byte names). V1 and V2, including their short/long filename modes, belong to [Filesystem-Minix1](https://github.com/Infiltrator-Projects/Filesystem-Minix1) and [Filesystem-Minix2](https://github.com/Infiltrator-Projects/Filesystem-Minix2). The source presently retains the combined V1/V2/V3 implementation and legacy `minix` / `MINIX.so` identity. Code, package and Common V2 identity separation are outstanding; earlier combined-provider completion and qualification records are historical evidence, not proof of a separated V3 provider. Native V3 geometry remains a mode within this repository.
+> **Current repository boundary — MINIX filesystem version 2.** Production identity `minix2` and shared object `MINIX2.so` own only V2 media. Its 64-byte inode, wider zone pointers, 0x2468/0x2478 magic and native 14/30-byte filename modes are retained. V1 and V3 have independent providers. The inherited combined-provider release is provenance, not standalone qualification. See the repository README for current release status.
 
-Filesystem-Minix3 adopts the [Infiltrator Engineering Philosophy](https://github.com/Infiltrator-Projects/Libraries/blob/main/docs/PHILOSOPHY.md) as its governing standard. These are engineering acceptance criteria, not a claim that all operations are implemented or qualified.
+Filesystem-Minix2 adopts the [Infiltrator Engineering Philosophy](https://github.com/Infiltrator-Projects/Libraries/blob/main/docs/PHILOSOPHY.md) as its governing standard. These are engineering acceptance criteria, not a claim that all operations are implemented or qualified.
 
 ## Ownership and ABI
 
