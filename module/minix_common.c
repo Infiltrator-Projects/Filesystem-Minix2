@@ -643,7 +643,8 @@ static uint8_t *mut_rootptr(uint8_t *raw,unsigned i)
 {return raw+(session.media.version==1u?14u:24u)+mut_width()*i;}
 static unsigned mut_links(const uint8_t *raw){return session.media.version==1u?raw[13]:mut_get16(raw+2);}
 static void mut_setlinks(uint8_t *raw,unsigned n){if(session.media.version==1u)raw[13]=(uint8_t)n;else mut_put16(raw+2,n);}
-static unsigned mut_linkmax(void){return session.media.version==1u?250u:65530u;}
+/* Native MINIX link counts are bounded by the original operating system. */
+static unsigned mut_linkmax(void){return 32767u;}
 static uint32_t mut_size(const uint8_t *raw){return mut_get32(raw+(session.media.version==1u?4u:8u));}
 static void mut_setsize(uint8_t *raw,uint32_t n){mut_put32(raw+(session.media.version==1u?4u:8u),n);}
 static int mut_zone(Mutation *t,uint8_t *inode,uint64_t logical,
@@ -873,7 +874,7 @@ static int mut_drop(Mutation *t,IfsMinixInode *node,uint8_t *parent)
 static int create_node(void *volume,const char *path,uint32_t type,const char *target)
 {
     int rc=mut_allowed(volume);if(rc)return rc;
-    if(type<IFS_FS_ENTRY_FILE||type>IFS_FS_ENTRY_SOCKET)return IFS_FS_UNSUPPORTED;
+    if(type<IFS_FS_ENTRY_FILE||type>IFS_FS_ENTRY_SOCKET||type==IFS_FS_ENTRY_LINK||type==IFS_FS_ENTRY_SOCKET)return IFS_FS_UNSUPPORTED;
     size_t targetlen=0;
     if(type==IFS_FS_ENTRY_LINK){if(!target)return IFS_FS_INVALID;targetlen=strnlen(target,mut_blocksize());
         if(!targetlen||targetlen>=mut_blocksize())return IFS_FS_INVALID;}
@@ -1004,8 +1005,6 @@ static int guarded_rename(void *v,const char *a,const char *b)
 {if(!v2_enter_operation())return IFS_FS_BUSY;return v2_leave_operation(rename_node(v,a,b));}
 static int guarded_truncate(void *v,const char *p,uint64_t n)
 {if(!v2_enter_operation())return IFS_FS_BUSY;return v2_leave_operation(truncate_file(v,p,n));}
-static int guarded_symlink(void *v,const char *p,const char *target)
-{if(!v2_enter_operation())return IFS_FS_BUSY;return v2_leave_operation(create_node(v,p,IFS_FS_ENTRY_LINK,target));}
 static int hardlink_node(void *volume,const char *existing,const char *path)
 {
     int rc=mut_allowed(volume);if(rc)return rc;
@@ -1229,13 +1228,12 @@ static int format_v3(const IfsFsHostRuntimeV2 *h,uint32_t variant,
        !(h->capabilities&IFS_FS_HOST_DURABLE))
         return IFS_FS_ACCESS;
     if(session.active)return IFS_FS_BUSY;
-    /* Zero retains the established V3 default. Explicit selectors
-     * 1/2 are the native 30-byte-name V1/V2 variants; 4/5 select their
-     * original 14-byte directory records. The probe still reports the
-     * disk version, not the formatter selector. No native label exists. */
+    /* Only the original 14-byte directory record format is created.
+     * Both historic selectors retain source-level compatibility, but
+     * neither writes the Linux 30-byte-name extension. No native label. */
     if((variant!=0u&&variant!=2u&&variant!=5u)||flags||(variant&&label&&*label))return IFS_FS_UNSUPPORTED;
     const unsigned version=2u;
-    unsigned short_names=variant==5u;
+    const unsigned short_names=1u; /* original 14-byte-name signature for every format selector */
     const uint32_t bs=version==3u&&h->logical_sector_bytes>1024u?
                       h->logical_sector_bytes:1024u;
     const unsigned inode_bytes=version==1u?32u:64u;
@@ -1507,12 +1505,12 @@ static const IfsFsMetadataOpsV2 metadata_ops={
     .header={IFS_FS_GROUP_ABI_V2,sizeof(metadata_ops),
              IFS_FS_GROUP_METADATA,0u,IFS_FS_META_GET_MODE|IFS_FS_META_GET_TIMES|IFS_FS_META_READLINK|IFS_FS_META_GET_XATTR
 #if !defined(IFS_MINIX_FIRMWARE_BUILD)
-        |IFS_FS_META_HARDLINK|IFS_FS_META_SYMLINK|IFS_FS_META_SET_MODE|IFS_FS_META_SET_TIMES|IFS_FS_META_SET_XATTR
+        |IFS_FS_META_HARDLINK|IFS_FS_META_SET_MODE|IFS_FS_META_SET_TIMES|IFS_FS_META_SET_XATTR
 #endif
     },
     .get=metadata_get,.readlink=guarded_readlink,.get_xattr=device_get
 #if !defined(IFS_MINIX_FIRMWARE_BUILD)
-    ,.symlink=guarded_symlink,.hardlink=guarded_hardlink,.set=guarded_metadata_set,.set_xattr=guarded_device_set
+    ,.hardlink=guarded_hardlink,.set=guarded_metadata_set,.set_xattr=guarded_device_set
 #endif
 };
 

@@ -304,7 +304,7 @@ static int run_variant(uint32_t version, uint32_t name_bytes)
         const IfsFsMetadataOpsV2 *meta=(const void *)ifs_fs_group_v2(common,IFS_FS_GROUP_METADATA);
         IfsFsMetadataV2 metadata={.structure_bytes=sizeof(metadata)};
         if (!meta || !meta->get || !meta->set ||
-            meta->header.capabilities!=(IFS_FS_META_GET_MODE|IFS_FS_META_GET_TIMES|IFS_FS_META_READLINK|IFS_FS_META_HARDLINK|IFS_FS_META_SYMLINK|IFS_FS_META_SET_MODE|IFS_FS_META_SET_TIMES|IFS_FS_META_GET_XATTR|IFS_FS_META_SET_XATTR) ||
+            meta->header.capabilities!=(IFS_FS_META_GET_MODE|IFS_FS_META_GET_TIMES|IFS_FS_META_READLINK|IFS_FS_META_HARDLINK|IFS_FS_META_SET_MODE|IFS_FS_META_SET_TIMES|IFS_FS_META_GET_XATTR|IFS_FS_META_SET_XATTR) ||
             meta->get(opened,"/HELLO.TXT",&metadata)!=IFS_FS_OK ||
             metadata.mask!=(IFS_FS_METADATA_MODE|IFS_FS_METADATA_OWNER|IFS_FS_METADATA_GROUP|IFS_FS_METADATA_MODIFIED|(version==1u?0u:IFS_FS_METADATA_ACCESSED|IFS_FS_METADATA_CHANGED)) || metadata.mode!=0100644u ||
             metadata.owner!=1234u || metadata.group!=(version==1u?201u:4321u) ||
@@ -449,24 +449,15 @@ static int run_variant(uint32_t version, uint32_t name_bytes)
            core->remove(opened,"/ALIAS")!=IFS_FS_OK ||
            core->truncate(opened,"/MOVED",0u)!=IFS_FS_OK ||
            core->remove(opened,"/MOVED")!=IFS_FS_OK ||
-           core->remove(opened,"/DIR")!=IFS_FS_OK ||
-           meta->symlink(opened,"/LINK","/HELLO.TXT")!=IFS_FS_OK)
+           core->remove(opened,"/DIR")!=IFS_FS_OK)
             return fail("native Minix namespace or sparse allocation failed");
+        /* Original MINIX cannot create Linux/Minix-vmd link or socket types. */
         {
-            char target[64];uint32_t used=0;
-            if(meta->readlink(opened,"/LINK",target,sizeof(target),&used)!=IFS_FS_OK ||
-               strcmp(target,"/HELLO.TXT") || used!=9u+1u ||
-               core->read(opened,"/LINK",0,bytes,1)!=IFS_FS_OK||bytes[0]!='A' ||
-               core->remove(opened,"/LINK")!=IFS_FS_OK)
-                return fail("native Minix symlink or reclamation failed");
-            const IfsFsHandlesV2 *fh=(const void*)ifs_fs_group_v2(common,IFS_FS_GROUP_HANDLES);
-            void *link_handle=NULL;
-            if(meta->symlink(opened,"/REL","./HELLO.TXT")!=IFS_FS_OK||
-               fh->open(opened,"/REL",IFS_FS_OPEN_READ|IFS_FS_OPEN_NOFOLLOW,&link_handle)!=IFS_FS_ACCESS||
-               fh->open(opened,"/REL",IFS_FS_OPEN_READ,&link_handle)!=IFS_FS_OK||
-               fh->close(opened,link_handle)!=IFS_FS_OK||
-               core->remove(opened,"/REL")!=IFS_FS_OK)
-                return fail("native Minix relative symlink or NOFOLLOW");
+            unsigned before=writes;
+            if(meta->symlink || (meta->header.capabilities&IFS_FS_META_SYMLINK) ||
+               core->create(opened,"/LINK",IFS_FS_ENTRY_LINK)!=IFS_FS_UNSUPPORTED ||
+               core->create(opened,"/SOCKET",IFS_FS_ENTRY_SOCKET)!=IFS_FS_UNSUPPORTED ||
+               writes!=before)return fail("non-native MINIX inode type was created");
         }
         if(core->write(opened,"/HELLO.TXT",9u*BS+6u,"X",1u)!=IFS_FS_OK ||
            core->read(opened,"/HELLO.TXT",9u*BS+5u,bytes,2u)!=IFS_FS_OK ||
@@ -765,7 +756,7 @@ static int test_format(void)
             if(vol->format(&h,sel,NULL,0u)!=IFS_FS_OK ||
                core->probe(&h,&detected)!=IFS_FS_OK || detected!=version ||
                core->mount(&h,&legacy_mount,&legacy)!=IFS_FS_OK ||
-               legacy.max_name_bytes!=(sel>=4u?14u:30u) ||
+               legacy.max_name_bytes!=14u ||
                core->create(legacy_mount,"/DIR",IFS_FS_ENTRY_DIRECTORY)!=IFS_FS_OK ||
                core->create(legacy_mount,"/DIR/X",IFS_FS_ENTRY_FILE)!=IFS_FS_OK ||
                core->write(legacy_mount,"/DIR/X",1025u,"X",1u)!=IFS_FS_OK)
@@ -777,7 +768,7 @@ static int test_format(void)
                 /* Simulate loss of the directory name only, leaving its
                  * native inode, child and zone ownership intact. */
                 uint32_t first=(uint32_t)disk[BS+8]|(uint32_t)disk[BS+9]<<8;
-                uint32_t stride=sel>=4u?16u:32u;
+                uint32_t stride=16u;
                 memset(disk+first*BS+2*stride,0,stride);
                 if(vol->check(legacy_mount,0,&errors)!=IFS_FS_OK||!errors ||
                    vol->repair(legacy_mount,0,&errors)!=IFS_FS_OK||!errors ||
@@ -791,6 +782,8 @@ static int test_format(void)
         }
         if(vol->format(&h,2u,NULL,0u)!=IFS_FS_OK || flushes<3u)
             return fail("V2 format or publication");
+        if(disk[BS+16]!=0x68u || disk[BS+17]!=0x24u)return fail("non-native formatter signature");
+        for(unsigned i=0;i<1024u;++i)if(disk[i])return fail("non-native boot-area metadata");
         uint32_t v=0;
         IfsFsVolumeInfoV2 info={.structure_bytes=sizeof(info)};
         void *m=NULL;
