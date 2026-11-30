@@ -1,0 +1,7 @@
+{
+  "repository": "Filesystem-Minix2",
+  "module": "MINIX2.so",
+  "pdf": "docs/Minix.pdf",
+  "abi": "infiltrator_filesystem_api_v2",
+  "build_system": "cmake"
+}
