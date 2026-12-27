@@ -1561,14 +1561,14 @@ static const IfsFsGroupHeaderV2 *query_group(
     if(id==IFS_FS_GROUP_METADATA)return &metadata_ops.header;
     return NULL;
 }
-__attribute__((used,section(".ifsmeta")))
+__attribute__((used,retain,section(".ifsmeta")))
 static const char identity[]="IFS-MODULE:minix2:common2";
 static const IfsFsModuleApiV2 api={
     IFS_FS_COMMON_ABI_V2,sizeof(IfsFsModuleApiV2),"minix2",
 #if defined(IFS_MINIX_FIRMWARE_BUILD)
     IFS_FS_PROFILE_FREESTANDING|IFS_FS_PROFILE_FIRMWARE,
 #else
-    IFS_FS_PROFILE_HOSTED,
+    (IFS_FS_PROFILE_HOSTED | IFS_FS_PROFILE_FREESTANDING | IFS_FS_PROFILE_FIRMWARE),
 #endif
     IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|
         IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME)|
