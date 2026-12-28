@@ -19,7 +19,7 @@ MINIX filesystem version 2 — independent native InfiltratorOS Common V2 provid
 
 Version 2 uses 64-byte inodes and wider zone pointers, with 14- or 30-byte filename profiles identified by magic 0x2468 or 0x2478. Both name lengths remain modes of this provider. Preserve bitmap allocation, native timestamps and indirect zone mapping.
 
-**Status: native implementation extracted — exact-revision qualification pending.** Production identity `minix2` accepts only V2 signatures; `MINIX2.so` is a single standalone Common V2 module used by Boot and the operating system. The native engine, staged namespace/data operations, handles, metadata, bitmap allocation, conservative repair and relocation are inherited as locally owned source from the pinned combined implementation. The public formatter accepts selector 0 or 2 (30-byte names) and 5 (14-byte names); other selectors are rejected before writes.
+**Status: native implementation extracted — exact-revision qualification pending.** Production identity `minix2` accepts only V2 signatures; `MINIX2.so` is a single standalone Common V2 module used by Boot and the operating system. The native engine, staged namespace/data operations, handles, metadata, bitmap allocation, conservative repair and relocation are inherited as locally owned source from the pinned combined implementation. Selectors 0, 2 and 5 retain the original 14-byte name limit. Explicit selector 30 creates the Linux extension with 30-byte names and superblock magic 0x2478. The Common V2 formatter lists both layouts. Probing identifies version 2 and mounting reports the name limit.
 
 ## 2. Implementation and integration contract
 

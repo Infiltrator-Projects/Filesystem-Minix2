@@ -73,6 +73,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/Infiltrator-Projects/Libraries/cfa9d617eafa219d3e9cdbd0c47b170b06df2588/include/infiltratr/filesystem_module_v2.h -o "$work/include/infiltratr/filesystem_module_v2.h"
           cc -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -I"$work/include" tests/test_corpus.c -ldl -o "$work/corpus"
           dpkg-deb -x dist/*.deb "$work/portable"
+          sha256sum "$work/portable/System/Filesystems/MINIX2.so"
           for root in "$work/portable" "$RUNNER_TEMP/installed"; do
             for sector in 512 4096; do
               "$work/corpus" "$root/System/Filesystems/MINIX2.so" "$work/media.img" "$sector"
@@ -80,6 +81,9 @@ jobs:
                 # util-linux fsck.minix checks conventional 1 KiB Minix media.
                 fsck.minix -f "$work/media.img"
               fi
+              rm "$work/media.img"
+              "$work/corpus" "$root/System/Filesystems/MINIX2.so" "$work/media.img" "$sector" 30
+              fsck.minix -f "$work/media.img"
               rm "$work/media.img"
             done
           done

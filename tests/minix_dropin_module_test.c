@@ -3,6 +3,7 @@
 #include "minix_module.h"
 #ifdef IFS_TEST_COMMON_V2
 #include <infiltratr/filesystem_module_v2.h>
+#include <infiltratr/filesystem_format_choices_v2.h>
 #include <stdlib.h>
 extern const IfsFsModuleApiV2 *infiltrator_filesystem_api_v2(void);
 #endif
@@ -814,6 +815,37 @@ static int test_format(void)
            vol->format(&h,99u,NULL,0u)!=IFS_FS_UNSUPPORTED ||
            vol->format(&h,2u,"unsupported label",0u)!=IFS_FS_UNSUPPORTED ||
            writes || flushes)return fail("format rejected request wrote media");
+        const IfsFsFormatChoicesOpsV2 *choices=ifs_fs_format_choices_v2(api);
+        IfsFsFormatChoiceV2 choice={0};
+        if(!choices || choices->get_choice(0,&choice)!=IFS_FS_INVALID ||
+           choices->get_choice(0,NULL)!=IFS_FS_INVALID)return fail("choice contract");
+        choice.structure_bytes=sizeof choice;
+        for(unsigned i=0;i<2;i++){
+            if(choices->get_choice(i,&choice)!=IFS_FS_OK ||
+               !ifs_fs_format_choice_v2_valid(&choice) ||
+               choice.profile.format_variant!=(i?30u:2u) ||
+               choice.profile.probe_variant!=2u || choice.alternate_probe_variant!=2u ||
+               choice.profile.exact_block_bytes!=BS)return fail("name profile");
+        }
+        if(choices->get_choice(2,&choice)!=IFS_FS_END ||
+           choices->get_choice(UINT32_MAX,&choice)!=IFS_FS_END)return fail("extra choice");
+        {
+            const char *full="/012345678901234567890123456789";
+            IfsFsVolumeInfoV2 vi={.structure_bytes=sizeof vi};
+            void *opened=NULL;uint32_t detected=0;char byte=0;
+            if(vol->format(&h,30u,NULL,0u)!=IFS_FS_OK ||
+               (disk[BS+16]|(unsigned)disk[BS+17]<<8)!=0x2478u ||
+               core->probe(&ro,&detected)!=IFS_FS_OK || detected!=2u ||
+               core->mount(&h,&opened,&vi)!=IFS_FS_OK || vi.max_name_bytes!=30u ||
+               core->create(opened,"/0123456789012345678901234567890",IFS_FS_ENTRY_FILE)==IFS_FS_OK ||
+               core->create(opened,full,IFS_FS_ENTRY_FILE)!=IFS_FS_OK ||
+               core->write(opened,full,1025u,"L",1u)!=IFS_FS_OK ||
+               core->unmount(opened)!=IFS_FS_OK)return fail("30-byte name creation");
+            opened=NULL;
+            if(core->mount(&ro,&opened,&vi)!=IFS_FS_OK ||
+               core->read(opened,full,1025u,&byte,1u)!=IFS_FS_OK || byte!='L' ||
+               core->unmount(opened)!=IFS_FS_OK)return fail("30-byte name remount");
+        }
         for(uint32_t sel=1u;sel<=5u;++sel){
             if(sel!=2u&&sel!=5u){
                 unsigned before=writes,old_flush=flushes;

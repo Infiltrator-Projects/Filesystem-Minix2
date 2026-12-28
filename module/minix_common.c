@@ -4,6 +4,7 @@
  * are independent of the Common filesystem ABI.
  */
 #include <infiltratr/filesystem_module_v2.h>
+#include <infiltratr/filesystem_format_choices_v2.h>
 #include <stdatomic.h>
 
 /* Protect shared native session state against concurrent and reentrant
@@ -1245,12 +1246,12 @@ static int format_v3(const IfsFsHostRuntimeV2 *h,uint32_t variant,
        !(h->capabilities&IFS_FS_HOST_DURABLE))
         return IFS_FS_ACCESS;
     if(session.active)return IFS_FS_BUSY;
-    /* Only the original 14-byte directory record format is created.
-     * Both historic selectors retain source-level compatibility, but
-     * neither writes the Linux 30-byte-name extension. No native label. */
-    if((variant!=0u&&variant!=2u&&variant!=5u)||flags||(variant&&label&&*label))return IFS_FS_UNSUPPORTED;
+    /* Keep all legacy selectors at the original 14-byte name width.
+     * Only the explicit Linux extension uses 32-byte directory entries. */
+    if((variant!=0u&&variant!=2u&&variant!=5u&&variant!=30u)||
+       flags||(variant&&label&&*label))return IFS_FS_UNSUPPORTED;
     const unsigned version=2u;
-    const unsigned short_names=1u; /* original 14-byte-name signature for every format selector */
+    const unsigned short_names=variant!=30u;
     const uint32_t bs=version==3u&&h->logical_sector_bytes>1024u?
                       h->logical_sector_bytes:1024u;
     const unsigned inode_bytes=version==1u?32u:64u;
@@ -1402,9 +1403,32 @@ static int minix_default_profile(IfsFsFormatProfileV2 *p)
         .maximum_bytes=0,.layout=IFS_FS_LAYOUT_MULTI_EXTENT};
     return IFS_FS_OK;
 }
-static const IfsFsFormatProfileOpsV2 format_profile={
-    .header={IFS_FS_GROUP_ABI_V2,sizeof(format_profile),IFS_FS_GROUP_FORMAT_PROFILE,0,IFS_FS_FORMAT_PROFILE_DEFAULT},
-    .get_default=minix_default_profile
+static int format_choice(uint32_t index,IfsFsFormatChoiceV2 *out)
+{
+    static const char names[][80]={
+        "MINIX V2 (14-byte names)",
+        "MINIX V2 Linux extension (30-byte names)"
+    };
+    if(!out||out->structure_bytes<sizeof(*out))return IFS_FS_INVALID;
+    if(index>=sizeof(names)/sizeof(names[0]))return IFS_FS_END;
+    *out=(IfsFsFormatChoiceV2){.structure_bytes=sizeof(*out),
+                               .profile={.structure_bytes=sizeof(out->profile)}};
+    IfsFsFormatProfileV2 *p=&out->profile;
+    int rc=minix_default_profile(p);
+    if(rc)return rc;
+    if(index)p->format_variant=30u;
+    p->exact_block_bytes=1024u;
+    out->alternate_probe_variant=p->probe_variant;
+    memcpy(out->name,names[index],sizeof(out->name));
+    return IFS_FS_OK;
+}
+static const IfsFsFormatChoicesOpsV2 format_profile={
+    .base={
+        .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsFormatChoicesOpsV2),
+                 IFS_FS_GROUP_FORMAT_PROFILE,0,IFS_FS_FORMAT_PROFILE_DEFAULT},
+        .get_default=minix_default_profile
+    },
+    .get_choice=format_choice
 };
 #endif
 static const IfsFsVolumeOpsV2 volume_ops={
@@ -1556,7 +1580,7 @@ static const IfsFsGroupHeaderV2 *query_group(
 #if !defined(IFS_MINIX_FIRMWARE_BUILD)
     if(id==IFS_FS_GROUP_ALLOCATION)return &allocation_group.header;
     if(id==IFS_FS_GROUP_HANDLES)return &handles_ops.header;
-    if(id==IFS_FS_GROUP_FORMAT_PROFILE)return &format_profile.header;
+    if(id==IFS_FS_GROUP_FORMAT_PROFILE)return &format_profile.base.header;
 #endif
     if(id==IFS_FS_GROUP_METADATA)return &metadata_ops.header;
     return NULL;

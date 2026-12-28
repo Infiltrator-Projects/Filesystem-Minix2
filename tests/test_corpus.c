@@ -50,7 +50,8 @@ static void payload(uint8_t *p,uint32_t n,unsigned file,uint64_t at)
 #define RC(x) do{int rc=(x);if(rc!=IFS_FS_OK){fprintf(stderr,"MINIX corpus line %d: %s returned %d\n",__LINE__,#x,rc);return 1;}}while(0)
 int main(int argc,char **argv)
 {
-    CHECK(argc==4);
+    CHECK(argc==4||(argc==5&&!strcmp(argv[4],"30")));
+    const int extended=argc==5;
     void *lib=dlopen(argv[1],RTLD_NOW|RTLD_LOCAL);CHECK(lib);
     void *sym=dlsym(lib,IFS_FS_COMMON_EXPORT_V2);CHECK(sym);
     IfsFsModuleApiEntryV2 entry=NULL;memcpy(&entry,&sym,sizeof(entry));
@@ -70,9 +71,10 @@ int main(int argc,char **argv)
         .allocate=al,.release=re,.realtime_ns=realtime,.monotonic_ns=monotonic};
     IfsFsHostRuntimeV2 ro=h;ro.capabilities=IFS_FS_HOST_READ_ONLY|IFS_FS_HOST_CLOCK;
     ro.write_at=NULL;ro.flush=NULL;
-    RC(vol->format(&h,0u,"LD_MINIX",0u));
+    RC(vol->format(&h,extended?30u:0u,extended?NULL:"LD_MINIX",0u));
     void *v=NULL;IfsFsVolumeInfoV2 info={.structure_bytes=sizeof(info)};
     RC(core->mount(&h,&v,&info));CHECK(info.variant==2u);
+    CHECK(info.max_name_bytes==(extended?30u:14u));
     const uint32_t bs=info.block_bytes;
     const uint64_t lengths[]={4194304,6291456,10485760,16777216,27262976,35651584,46137344,62914560,0,1,511,512,513,4095,4096,4097};
     char names[16][32];uint8_t data[65536],out[65536];
@@ -83,7 +85,8 @@ int main(int argc,char **argv)
     IfsFsEntryV2 e={.structure_bytes=sizeof(e),.name=names[0],.name_capacity=sizeof(names[0])};
     CHECK(core->stat(v,"/FAILED.BIN",&e)==IFS_FS_NOT_FOUND);
     for(unsigned f=0;f<16;++f) {
-        snprintf(names[f],sizeof(names[f]),"/F%06u.BIN",f);
+        if(extended)snprintf(names[f],sizeof(names[f]),"/MINIX-EXTENDED-%011u.BIN",f);
+        else snprintf(names[f],sizeof(names[f]),"/F%06u.BIN",f);
         RC(core->create(v,names[f],IFS_FS_ENTRY_FILE));
     }
     for(unsigned phase=0;phase<2;++phase)for(unsigned f=0;f<16;++f) {
