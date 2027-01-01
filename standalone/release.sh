@@ -4,7 +4,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-package=infiltrator-filesystem-minix2
+package=filesystem-minix2
 . "$root/standalone/identity.sh"
 version=$(tr -d '\r\n' < VERSION)
 [[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || { echo 'Invalid VERSION' >&2; exit 1; }
@@ -28,9 +28,7 @@ check_tools() {
     [[ $(dpkg-query -W -f='${Status}' "$cmd" 2>/dev/null || true) == 'install ok installed' ]] || missing=1
   done
   if ((missing)); then
-    [[ $1 == install ]] || { echo 'Missing native MINIX2 build prerequisites' >&2; exit 1; }
-    if ((EUID != 0)); then sudo apt-get update; sudo apt-get install -y --no-install-recommends build-essential binutils cmake git pkg-config libssl-dev libsqlite3-dev dpkg-dev;
-    else apt-get update; apt-get install -y --no-install-recommends build-essential binutils cmake git pkg-config libssl-dev libsqlite3-dev dpkg-dev; fi
+    exit 1
   fi
 }
 require_standalone_driver() {

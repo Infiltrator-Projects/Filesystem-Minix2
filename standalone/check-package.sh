@@ -50,7 +50,7 @@ fi
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid source revision' >&2; exit 1; }
 expected=$(cat "$root/VERSION")
 if [[ $profile == aggressive ]]; then expected+=+native1; fi
-[[ "$(dpkg-deb -f "$package" Package)" == "infiltrator-${repo,,}" &&
+[[ "$(dpkg-deb -f "$package" Package)" == "${repo,,}" &&
    "$(dpkg-deb -f "$package" Architecture)" == amd64 &&
    "$(dpkg-deb -f "$package" Version)" == "$expected" &&
    "$(dpkg-deb -f "$package" X-Infiltrator-PGO)" == disabled &&
